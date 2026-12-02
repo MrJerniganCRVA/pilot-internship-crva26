@@ -1,0 +1,1106 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Adventure Flowchart Builder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: app shell. Toolbar across the top, piece tray on the left, paper canvas in the middle,
+   piece details + chart check on the right. Stacks to one column on phones. The canvas is always
+   "paper" (light) so it matches the PNG export and the printed pieces; the shell follows the theme. */
+:root {
+  --bg: #eef1f0;
+  --panel: #ffffff;
+  --fg: #17211f;
+  --muted: #56645f;
+  --rule: #d3dad7;
+  --accent: #1d5f8a;
+  --accent-ink: #ffffff;
+  --warn: #b4430e;
+  --warn-bg: #fdf0e8;
+  --ok: #2c6e49;
+  --btn: #f4f6f5;
+  --paper: #fbfbf8;
+  --display: "Bricolage Grotesque", "Atkinson Hyperlegible", "Segoe UI", sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121816; --panel: #1a2220; --fg: #e4ebe8; --muted: #9fb0a9; --rule: #2d3a36;
+    --accent: #6fb3dc; --accent-ink: #0d1a22; --warn: #f0a070; --warn-bg: #2e2018; --ok: #7fc59d;
+    --btn: #222c29; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121816; --panel: #1a2220; --fg: #e4ebe8; --muted: #9fb0a9; --rule: #2d3a36;
+  --accent: #6fb3dc; --accent-ink: #0d1a22; --warn: #f0a070; --warn-bg: #2e2018; --ok: #7fc59d;
+  --btn: #222c29; color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-block: 10px;
+  box-sizing: border-box;
+}
+* { box-sizing: border-box; }
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; gap: 10px; min-height: 560px; }
+header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.brand { display: flex; flex-direction: column; min-width: 0; }
+.brand h1 { font-family: var(--display); font-size: 1.25rem; margin: 0; line-height: 1.1; letter-spacing: -0.01em; }
+.brand span { font-size: 0.78rem; color: var(--muted); }
+.title-field { display: flex; align-items: center; gap: 6px; flex: 1 1 220px; min-width: 0; }
+.title-field label { font-size: 0.78rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.title-field input { flex: 1; min-width: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.group { display: flex; gap: 4px; padding-right: 8px; border-right: 1px solid var(--rule); }
+.group:last-child { border-right: 0; padding-right: 0; }
+button, select, input[type="text"], textarea {
+  font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--rule); border-radius: 7px;
+}
+button { padding: 6px 11px; cursor: pointer; font-size: 0.88rem; font-weight: 700; white-space: nowrap; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.armed { background: var(--warn); color: #fff; border-color: var(--warn); }
+button:disabled { opacity: 0.45; cursor: default; }
+input[type="text"], select { padding: 6px 9px; }
+textarea { padding: 8px 10px; width: 100%; resize: vertical; min-height: 76px; background: var(--panel); }
+
+.work { display: grid; grid-template-columns: 164px minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
+.tray, .side { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; min-height: 0; overflow: auto; }
+.tray { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.tray h2, .side h2 { font-family: var(--display); font-size: 0.95rem; margin: 0; }
+.tray p { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.piece-btn { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; background: var(--btn); }
+.piece-btn svg { width: 44px; height: 28px; }
+.piece-btn svg * { fill: var(--panel); stroke: var(--fg); stroke-width: 2; }
+.loop-key { display: grid; gap: 4px; justify-items: start; font-size: 0.8rem; color: var(--muted); padding: 6px 8px; border: 1px dashed var(--rule); border-radius: 7px; }
+.loop-key svg { width: 44px; height: 20px; }
+.loop-key svg path { fill: none; stroke: var(--fg); stroke-width: 2; stroke-dasharray: 5 4; }
+
+.canvas-wrap { position: relative; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--paper); min-height: 320px; }
+#cv { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#cv.panning { cursor: grabbing; }
+.hint { position: absolute; left: 10px; bottom: 10px; right: 10px; pointer-events: none; display: flex; justify-content: flex-start; }
+.hint span { background: rgba(255,255,255,0.92); color: #3b4a45; border: 1px solid #d6dcd9; border-radius: 6px; padding: 4px 8px; font-size: 0.78rem; max-width: 60ch; }
+.zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 4px; }
+.zoom button { background: #ffffff; color: #17211f; border-color: #cfd6d3; padding: 4px 9px; }
+
+.side { padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+.side section { display: flex; flex-direction: column; gap: 8px; }
+.side .empty { color: var(--muted); font-size: 0.88rem; margin: 0; }
+.kind-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kind-row label, .field-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; }
+.chk input { margin-top: 3px; width: 18px; height: 18px; }
+.py { background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 0.78rem; white-space: pre-wrap; word-break: break-word; margin: 0; }
+.note { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.row-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.issues li button { width: 100%; text-align: left; white-space: normal; font-weight: 400; background: var(--warn-bg); border-color: transparent; display: grid; grid-template-columns: 22px 1fr; gap: 6px; }
+.issues li button b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--warn); color: #fff; font-size: 0.75rem; }
+.issues .good { color: var(--ok); font-weight: 700; font-size: 0.9rem; }
+.stats { font-size: 0.8rem; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 0.9rem; z-index: 20; max-width: calc(100% - 32px); }
+
+[hidden] { display: none !important; }
+.overlay { position: fixed; inset: 0; background: rgba(10,16,14,0.45); z-index: 15; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.dialog { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: hidden; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.dialog h2 { font-family: var(--display); font-size: 1.1rem; margin: 0; }
+.start-here { margin: 0; padding: 10px 12px 10px 2em; background: #eef5fb; border-radius: 8px; font-size: 0.88rem; display: grid; gap: 4px; }
+.start-here code { font-size: 0.85em; }
+.outline-flags { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: 0.86rem; }
+.outline-flags ul { margin: 4px 0 0; padding-left: 1.2em; }
+.py.outline { overflow: auto; white-space: pre; word-break: normal; font-size: 0.8rem; flex: 1 1 auto; min-height: 0; font-variant-ligatures: none; }
+@media (max-width: 980px) {
+  .work { grid-template-columns: 130px minmax(0, 1fr); }
+  .side { grid-column: 1 / -1; max-height: none; }
+  .app { height: auto; }
+  .work { grid-template-rows: 70vh auto; }
+}
+@media (max-width: 640px) {
+  .work { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 65vh auto; }
+  .tray { flex-direction: row; flex-wrap: wrap; overflow: visible; }
+  .tray h2, .tray p { flex-basis: 100%; }
+  .piece-btn { grid-template-columns: 30px auto; padding: 5px 7px; }
+  .piece-btn svg { width: 30px; height: 20px; }
+  .loop-key { display: none; }
+  .group { border-right: 0; padding-right: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast { transition: opacity 0.2s; }
+}
+</style>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand"><h1>Adventure Flowchart Builder</h1><span>Plan your story game, piece by piece</span></div>
+    <div class="title-field"><label for="chartTitle">Chart</label><input id="chartTitle" type="text" placeholder="Your story title and your name"></div>
+    <div class="tools">
+      <div class="group">
+        <select id="exampleSel" aria-label="Open an example">
+          <option value="">Examples…</option>
+          <option value="mild">Mild: A Sound of Thunder</option>
+          <option value="medium">Medium: A Sound of Thunder</option>
+          <option value="spicy">Spicy: A Sound of Thunder</option>
+        </select>
+        <button id="newBtn" type="button">New chart</button>
+      </div>
+      <div class="group">
+        <button id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="delBtn" type="button" title="Delete selected (Delete key)">Delete</button>
+      </div>
+      <div class="group">
+        <button id="checkBtn" type="button" class="primary">Check my chart</button>
+        <button id="outlineBtn" type="button" title="Turn your chart into a starting Python file">Code outline</button>
+      </div>
+      <div class="group">
+        <button id="saveBtn" type="button" title="Download a project file you can open again later">Save project</button>
+        <button id="openBtn" type="button">Open project</button>
+        <button id="pngBtn" type="button" title="Download a picture of your chart to turn in">Save PNG</button>
+        <input id="fileIn" type="file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+  </header>
+
+  <div class="work">
+    <aside class="tray" aria-label="Pieces">
+      <h2>Pieces</h2>
+      <p>Click a piece to add it. Arrows connect them.</p>
+      <div id="trayBtns" style="display:contents"></div>
+      <div class="loop-key"><svg viewBox="0 0 44 20" aria-hidden="true"><path d="M40 10 H6 M10 5 L5 10 L10 15"/></svg><span><b>Loop back</b> is a connector, not a piece. Draw an arrow back to an earlier piece, then tick “Loop back”.</span></div>
+    </aside>
+
+    <div class="canvas-wrap">
+      <svg id="cv" role="application" aria-label="Flowchart canvas"></svg>
+      <div class="zoom">
+        <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+        <button id="zoomFit" type="button">Fit</button>
+        <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
+      </div>
+      <div class="hint"><span id="hintText">Drag pieces to move them. Select a piece, then drag its round handle onto another piece to draw an arrow.</span></div>
+    </div>
+
+    <aside class="side" aria-label="Details">
+      <section id="detail"></section>
+      <section id="checkOut" aria-live="polite"></section>
+    </aside>
+  </div>
+</div>
+<div class="overlay" id="outlineBox" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="outlineTitle">
+    <div class="dialog-head"><h2 id="outlineTitle">Code outline</h2><button type="button" id="closeOutline">Close</button></div>
+    <div id="outlineFlags" class="outline-flags" hidden></div>
+    <ol class="start-here">
+      <li><b>Copy</b> this into a new Python program in the CodeHS Sandbox.</li>
+      <li><b>Start with the title screen and your first Story function.</b> Replace its <code>pass</code> with <code>print()</code> lines, then run it.</li>
+      <li><b>Keep going down your chart,</b> one function at a time. The TODOs (loops and decisions) are yours to write.</li>
+    </ol>
+    <p class="note">Built from your chart: one function per Story piece and the calls in chart order. If you change your chart, make a new outline.</p>
+    <pre class="py outline" id="outlineCode"></pre>
+    <div class="row-btns"><button type="button" class="primary" id="copyOutline">Copy</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- Piece definitions ---------- */
+const KINDS = {
+  start:    { name: "Start / End", w: 200, help: "Where the game begins (title screen) or ends (Thanks for Playing)." },
+  story:    { name: "Story",       w: 230, help: "One part of the plot. It becomes one function full of print() lines." },
+  pause:    { name: "Pause",       w: 200, help: "Waits for the player to press Enter before the next scene." },
+  ask:      { name: "Ask",         w: 220, help: "Asks the player a question with input()." },
+  variable: { name: "Variable",    w: 200, help: "A name tag that stores an answer or a fact so a Decision can read it later." },
+  decision: { name: "Decision",    w: 230, help: "Sends the player down a different path for each answer. Label every exit arrow." },
+};
+const ORDER = ["start", "story", "pause", "ask", "variable", "decision"];
+const CHART_FONT = "Arial, Helvetica, sans-serif";
+const INK = "#1d2a33", SUB = "#55636c", PAPER = "#fbfbf8", SEL = "#1d6fb0", FLAG = "#b4430e";
+const FILL = { start: "#f3eff9", story: "#ffffff", pause: "#eff2f4", ask: "#ebf3fa", variable: "#fcf5e4", decision: "#edf6ee" };
+
+/* ---------- State ---------- */
+let state = blankState();
+let sel = null;            // {type:'node'|'edge', id}
+let view = { x: -400, y: -60, s: 1 };
+let flags = new Map();     // node/edge id -> [issue numbers]
+let showFlags = false;
+const undoStack = [];
+let uid = 1;
+
+function blankState() {
+  return { title: "", nodes: [
+    { id: "n1", kind: "start", text: "Title screen", x: 0, y: 0 },
+  ], edges: [] };
+}
+function nextId(p) { let id; do { id = p + (uid++); } while (state.nodes.some(n => n.id === id) || state.edges.some(e => e.id === id)); return id; }
+function node(id) { return state.nodes.find(n => n.id === id); }
+function edge(id) { return state.edges.find(e => e.id === id); }
+
+function pushUndo() { undoStack.push(JSON.stringify(state)); if (undoStack.length > 120) undoStack.shift(); updateButtons(); }
+function undo() {
+  if (!undoStack.length) return;
+  state = JSON.parse(undoStack.pop()); sel = null; changed(false);
+}
+function changed(save = true) {
+  if (showFlags) runCheck(false);
+  render(); renderDetail(); updateButtons();
+  if (save) autosave();
+}
+
+/* ---------- Text measuring and node sizing ---------- */
+const mctx = document.createElement("canvas").getContext("2d");
+function measure(t, size = 15, bold = false) { mctx.font = (bold ? "bold " : "") + size + "px " + CHART_FONT; return mctx.measureText(t).width; }
+function wrap(text, maxW) {
+  const out = [];
+  String(text || "").split("\n").forEach(par => {
+    const words = par.split(/\s+/).filter(Boolean);
+    let line = "";
+    words.forEach(w => {
+      const test = line ? line + " " + w : w;
+      if (measure(test) <= maxW) { line = test; return; }
+      if (line) out.push(line);
+      // break very long words
+      let rest = w;
+      while (measure(rest) > maxW && rest.length > 1) {
+        let i = rest.length - 1;
+        while (i > 1 && measure(rest.slice(0, i)) > maxW) i--;
+        out.push(rest.slice(0, i)); rest = rest.slice(i);
+      }
+      line = rest;
+    });
+    if (line || !words.length) out.push(line);
+  });
+  while (out.length > 1 && out[out.length - 1] === "") out.pop();
+  return out;
+}
+function innerW(n) {
+  const w = KINDS[n.kind].w;
+  return { start: w - 44, story: w - 28, pause: w - 48, ask: w - 58, variable: w - 52, decision: w * 0.56 }[n.kind];
+}
+function geom(n) {
+  const w = KINDS[n.kind].w;
+  const lines = n.text.trim() ? wrap(n.text, innerW(n)) : [""];
+  const block = 14 + lines.length * 19;
+  let h = n.kind === "decision" ? Math.max(118, block * 2 + 26) : Math.max(64, block + 26);
+  return { w, h, lines, block };
+}
+
+/* ---------- Shapes ---------- */
+function shapePath(kind, x, y, w, h) {
+  const l = x - w / 2, r = x + w / 2, t = y - h / 2, b = y + h / 2;
+  switch (kind) {
+    case "start": { const rr = Math.min(h / 2, 30); return `M${l + rr},${t} H${r - rr} A${rr},${rr} 0 0 1 ${r},${t + rr} V${b - rr} A${rr},${rr} 0 0 1 ${r - rr},${b} H${l + rr} A${rr},${rr} 0 0 1 ${l},${b - rr} V${t + rr} A${rr},${rr} 0 0 1 ${l + rr},${t} Z`; }
+    case "ask": { const k = 18; return `M${l + k},${t} H${r} L${r - k},${b} H${l} Z`; }
+    case "variable": { const k = 20; return `M${l + k},${t} H${r - k} L${r},${y} L${r - k},${b} H${l + k} L${l},${y} Z`; }
+    case "decision": return `M${x},${t} L${r},${y} L${x},${b} L${l},${y} Z`;
+    default: return `M${l + 4},${t} H${r - 4} Q${r},${t} ${r},${t + 4} V${b - 4} Q${r},${b} ${r - 4},${b} H${l + 4} Q${l},${b} ${l},${b - 4} V${t + 4} Q${l},${t} ${l + 4},${t} Z`;
+  }
+}
+function boundary(n, g, dx, dy) {
+  // point on the edge of node n in direction (dx,dy) from its centre
+  const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+  let t;
+  if (n.kind === "decision") t = 1 / (Math.abs(dx) / (g.w / 2) + Math.abs(dy) / (g.h / 2));
+  else t = Math.min(Math.abs(dx) > 1e-6 ? (g.w / 2) / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-6 ? (g.h / 2) / Math.abs(dy) : Infinity);
+  return { x: n.x + dx * t, y: n.y + dy * t };
+}
+function edgeGeom(e, G) {
+  const a = node(e.from), b = node(e.to);
+  const ga = G[a.id], gb = G[b.id];
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  let px = -(b.y - a.y), py = b.x - a.x; const pl = Math.hypot(px, py) || 1; px /= pl; py /= pl;
+  const bend = e.bend || 0;
+  if (!bend) {
+    const p1 = boundary(a, ga, b.x - a.x, b.y - a.y), p2 = boundary(b, gb, a.x - b.x, a.y - b.y);
+    const ex = p2.x - p1.x, ey = p2.y - p1.y, el = Math.hypot(ex, ey) || 1;
+    const tip = { x: p2.x - ex / el * 1.5, y: p2.y - ey / el * 1.5 };
+    return { d: `M${p1.x},${p1.y} L${tip.x},${tip.y}`, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }, px, py, mx, my };
+  }
+  // curved: both control points pushed sideways by the same amount, so the arrow
+  // leaves the piece sideways, runs alongside the chart and comes back in sideways
+  const c1 = { x: a.x + px * bend, y: a.y + py * bend }, c2 = { x: b.x + px * bend, y: b.y + py * bend };
+  const p1 = boundary(a, ga, c1.x - a.x, c1.y - a.y), p2 = boundary(b, gb, c2.x - b.x, c2.y - b.y);
+  const ex = p2.x - c2.x, ey = p2.y - c2.y, el = Math.hypot(ex, ey) || 1;
+  const tip = { x: p2.x - ex / el * 1.5, y: p2.y - ey / el * 1.5 };
+  const mid = { x: 0.125 * p1.x + 0.375 * c1.x + 0.375 * c2.x + 0.125 * p2.x, y: 0.125 * p1.y + 0.375 * c1.y + 0.375 * c2.y + 0.125 * p2.y };
+  return { d: `M${p1.x},${p1.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${tip.x},${tip.y}`, mid, px, py, mx, my };
+}
+function edgeText(e) {
+  if (e.loop) return "Loop back while: " + (e.label.trim() || "?");
+  return e.label.trim();
+}
+
+/* ---------- Render ---------- */
+const svg = document.getElementById("cv");
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function chartMarkup(opts) {
+  const exp = !!opts.export;
+  const G = {}; state.nodes.forEach(n => G[n.id] = geom(n));
+  let out = "";
+  // edges first
+  state.edges.forEach(e => {
+    if (!node(e.from) || !node(e.to)) return;
+    const eg = edgeGeom(e, G);
+    const isSel = !exp && sel && sel.type === "edge" && sel.id === e.id;
+    const flagged = !exp && showFlags && flags.has(e.id);
+    const col = isSel ? SEL : flagged ? FLAG : INK;
+    const mk = isSel ? "url(#arSel)" : flagged ? "url(#arFlag)" : "url(#ar)";
+    out += `<g data-edge="${e.id}">`;
+    if (!exp) out += `<path d="${eg.d}" fill="none" stroke="transparent" stroke-width="16"/>`;
+    out += `<path d="${eg.d}" fill="none" stroke="${col}" stroke-width="${isSel ? 3 : 2}" ${e.loop ? 'stroke-dasharray="8 6"' : ""} marker-end="${mk}"/>`;
+    const txt = edgeText(e);
+    if (txt) {
+      const lines = wrap(txt, 190);
+      const lw = Math.max(...lines.map(l => measure(l, 13))) + 12, lh = lines.length * 16 + 6;
+      out += `<rect x="${eg.mid.x - lw / 2}" y="${eg.mid.y - lh / 2}" width="${lw}" height="${lh}" rx="4" fill="${PAPER}" stroke="${e.loop ? col : "none"}" stroke-width="1" ${e.loop ? 'stroke-dasharray="3 3"' : ""}/>`;
+      lines.forEach((l, i) => {
+        out += `<text x="${eg.mid.x}" y="${eg.mid.y - lh / 2 + 15 + i * 16}" text-anchor="middle" font-family="${CHART_FONT}" font-size="13" ${e.loop && i === 0 ? 'font-style="italic"' : ""} fill="${col}">${esc(l)}</text>`;
+      });
+    }
+    if (isSel) out += `<circle data-bend="${e.id}" cx="${eg.mid.x}" cy="${eg.mid.y + (txt ? 0 : 0)}" r="8" fill="${SEL}" stroke="#fff" stroke-width="2" style="cursor:move"/>`;
+    out += `</g>`;
+  });
+  // nodes
+  state.nodes.forEach(n => {
+    const g = G[n.id];
+    const isSel = !exp && sel && sel.type === "node" && sel.id === n.id;
+    const flagged = !exp && showFlags && flags.has(n.id);
+    out += `<g data-node="${n.id}" style="cursor:move">`;
+    if (flagged) out += `<path d="${shapePath(n.kind, n.x, n.y, g.w + 14, g.h + 14)}" fill="none" stroke="${FLAG}" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+    out += `<path d="${shapePath(n.kind, n.x, n.y, g.w, g.h)}" fill="${FILL[n.kind]}" stroke="${isSel ? SEL : INK}" stroke-width="${isSel ? 3.5 : 2}"/>`;
+    if (n.kind === "pause") {
+      const l = n.x - g.w / 2, r = n.x + g.w / 2, t = n.y - g.h / 2, b = n.y + g.h / 2;
+      out += `<path d="M${l + 12},${t} V${b} M${r - 12},${t} V${b}" stroke="${isSel ? SEL : INK}" stroke-width="2" fill="none"/>`;
+    }
+    const top = n.y - g.block / 2;
+    out += `<text x="${n.x}" y="${top + 10}" text-anchor="middle" font-family="${CHART_FONT}" font-size="11" font-weight="bold" letter-spacing="1.4" fill="${SUB}">${esc(KINDS[n.kind].name.toUpperCase())}</text>`;
+    if (n.text.trim()) {
+      g.lines.forEach((l, i) => {
+        out += `<text x="${n.x}" y="${top + 29 + i * 19}" text-anchor="middle" font-family="${CHART_FONT}" font-size="15" fill="${INK}">${esc(l)}</text>`;
+      });
+    } else if (!exp) {
+      out += `<text x="${n.x}" y="${top + 29}" text-anchor="middle" font-family="${CHART_FONT}" font-size="14" font-style="italic" fill="#8a969c">write something here</text>`;
+    }
+    if (flagged) {
+      const bx = n.x + g.w / 2 - (n.kind === "decision" ? g.w / 4 : 4), by = n.y - g.h / 2 + (n.kind === "decision" ? g.h / 4 : 4);
+      out += `<circle cx="${bx}" cy="${by}" r="11" fill="${FLAG}"/><text x="${bx}" y="${by + 4.5}" text-anchor="middle" font-family="${CHART_FONT}" font-size="12" font-weight="bold" fill="#fff">${flags.get(n.id).join(",")}</text>`;
+    }
+    if (isSel) out += `<circle data-handle="${n.id}" cx="${n.x}" cy="${n.y + g.h / 2 + 14}" r="10" fill="${SEL}" stroke="#fff" stroke-width="2.5" style="cursor:crosshair"><title>Drag onto another piece to draw an arrow</title></circle>`;
+    out += `</g>`;
+  });
+  return { markup: out, G };
+}
+function defs() {
+  const m = (id, c) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="${c}"/></marker>`;
+  return `<defs>${m("ar", INK)}${m("arSel", SEL)}${m("arFlag", FLAG)}<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.2" fill="#d5dbd8"/></pattern></defs>`;
+}
+let tempLine = null;
+function render() {
+  const r = svg.getBoundingClientRect();
+  const vw = r.width / view.s, vh = r.height / view.s;
+  const { markup } = chartMarkup({});
+  let tmp = "";
+  if (tempLine) tmp = `<path d="M${tempLine.x1},${tempLine.y1} L${tempLine.x2},${tempLine.y2}" stroke="${SEL}" stroke-width="2.5" stroke-dasharray="${tempLine.loop ? "8 6" : "none"}" marker-end="url(#arSel)" fill="none" pointer-events="none"/>`;
+  svg.innerHTML = defs() + `<g transform="scale(${view.s}) translate(${-view.x},${-view.y})"><rect x="${view.x}" y="${view.y}" width="${vw}" height="${vh}" fill="url(#dots)"/>${markup}${tmp}</g>`;
+}
+function bounds() {
+  if (!state.nodes.length) return { x: -200, y: -100, w: 400, h: 200 };
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  const G = {}; state.nodes.forEach(n => G[n.id] = geom(n));
+  state.nodes.forEach(n => { const g = G[n.id]; x1 = Math.min(x1, n.x - g.w / 2); x2 = Math.max(x2, n.x + g.w / 2); y1 = Math.min(y1, n.y - g.h / 2); y2 = Math.max(y2, n.y + g.h / 2); });
+  state.edges.forEach(e => { if (!node(e.from) || !node(e.to)) return; const eg = edgeGeom(e, G); x1 = Math.min(x1, eg.mid.x - 110); x2 = Math.max(x2, eg.mid.x + 110); y1 = Math.min(y1, eg.mid.y - 20); y2 = Math.max(y2, eg.mid.y + 20); });
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+function fit(widthOnly) {
+  const r = svg.getBoundingClientRect(); const b = bounds(); const pad = 40;
+  let s = (r.width - pad * 2) / b.w;
+  if (!widthOnly) s = Math.min(s, (r.height - pad * 2) / b.h);
+  s = Math.max(0.25, Math.min(1.25, s));
+  if (widthOnly) s = Math.max(s, 0.55);
+  view.s = s;
+  view.x = b.x + b.w / 2 - r.width / 2 / s;
+  view.y = widthOnly ? b.y - pad / s : b.y + b.h / 2 - r.height / 2 / s;
+  render();
+}
+function zoomAt(f, cx, cy) {
+  const r = svg.getBoundingClientRect();
+  if (cx == null) { cx = r.width / 2; cy = r.height / 2; }
+  const wx = view.x + cx / view.s, wy = view.y + cy / view.s;
+  view.s = Math.max(0.2, Math.min(2.5, view.s * f));
+  view.x = wx - cx / view.s; view.y = wy - cy / view.s;
+  render();
+}
+
+/* ---------- Pointer interaction ---------- */
+function toWorld(ev) { const r = svg.getBoundingClientRect(); return { x: view.x + (ev.clientX - r.left) / view.s, y: view.y + (ev.clientY - r.top) / view.s }; }
+let drag = null;
+svg.addEventListener("pointerdown", ev => {
+  if (ev.button !== 0 && ev.pointerType === "mouse") return;
+  const t = ev.target;
+  const p = toWorld(ev);
+  const h = t.closest("[data-handle]"), bd = t.closest("[data-bend]"), nd = t.closest("[data-node]"), ed = t.closest("[data-edge]");
+  svg.setPointerCapture(ev.pointerId);
+  const hint = document.querySelector(".hint"); if (hint && (nd || ed)) hint.hidden = true;
+  if (h) {
+    const n = node(h.dataset.handle);
+    drag = { mode: "connect", from: n.id };
+    tempLine = { x1: n.x, y1: n.y, x2: p.x, y2: p.y };
+  } else if (bd) {
+    drag = { mode: "bend", id: bd.dataset.bend, snap: JSON.stringify(state), moved: false };
+  } else if (nd) {
+    const n = node(nd.dataset.node);
+    sel = { type: "node", id: n.id };
+    drag = { mode: "move", id: n.id, ox: p.x - n.x, oy: p.y - n.y, snap: JSON.stringify(state), moved: false };
+    renderDetail();
+  } else if (ed) {
+    sel = { type: "edge", id: ed.dataset.edge };
+    drag = null; renderDetail();
+  } else {
+    if (sel) { sel = null; renderDetail(); }
+    drag = { mode: "pan", sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
+    svg.classList.add("panning");
+  }
+  render();
+});
+svg.addEventListener("pointermove", ev => {
+  if (!drag) return;
+  const p = toWorld(ev);
+  if (drag.mode === "move") {
+    const n = node(drag.id); n.x = Math.round(p.x - drag.ox); n.y = Math.round(p.y - drag.oy); drag.moved = true; render();
+  } else if (drag.mode === "pan") {
+    view.x = drag.vx - (ev.clientX - drag.sx) / view.s; view.y = drag.vy - (ev.clientY - drag.sy) / view.s; render();
+  } else if (drag.mode === "connect") {
+    tempLine.x2 = p.x; tempLine.y2 = p.y; render();
+  } else if (drag.mode === "bend") {
+    const e = edge(drag.id); const a = node(e.from), b = node(e.to);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    let px = -(b.y - a.y), py = b.x - a.x; const pl = Math.hypot(px, py) || 1; px /= pl; py /= pl;
+    // the curve's midpoint sits 3/4 of the way out to its control points
+    let bend = ((p.x - mx) * px + (p.y - my) * py) / 0.75;
+    if (Math.abs(bend) < 14) bend = 0;
+    e.bend = Math.round(bend); drag.moved = true; render();
+  }
+});
+function endDrag(ev) {
+  if (!drag) return;
+  if (drag.mode === "connect") {
+    tempLine = null;
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    const nd = el && el.closest && el.closest("[data-node]");
+    if (nd && nd.dataset.node !== drag.from) addEdge(drag.from, nd.dataset.node);
+    else render();
+  } else if ((drag.mode === "move" || drag.mode === "bend") && drag.moved) {
+    undoStack.push(drag.snap); if (undoStack.length > 120) undoStack.shift();
+    changed();
+  }
+  svg.classList.remove("panning");
+  drag = null;
+}
+svg.addEventListener("pointerup", endDrag);
+svg.addEventListener("pointercancel", endDrag);
+svg.addEventListener("dblclick", ev => {
+  const nd = ev.target.closest("[data-node]");
+  if (nd) { const ta = document.getElementById("pieceText"); if (ta) { ta.focus(); ta.select(); } }
+  const ed = ev.target.closest("[data-edge]");
+  if (ed) { const inp = document.getElementById("edgeLabel"); if (inp) { inp.focus(); inp.select(); } }
+});
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const r = svg.getBoundingClientRect();
+  if (ev.ctrlKey || ev.metaKey) zoomAt(Math.exp(-ev.deltaY * 0.01), ev.clientX - r.left, ev.clientY - r.top);
+  else { view.x += ev.deltaX / view.s; view.y += ev.deltaY / view.s; render(); }
+}, { passive: false });
+
+// can the game get from piece a to piece b by following ordinary (not Loop back) arrows?
+function reaches(a, b, skipId) {
+  const seen = new Set([a]), todo = [a];
+  while (todo.length) {
+    const cur = todo.pop(); if (cur === b) return true;
+    state.edges.forEach(e => { if (!e.loop && e.id !== skipId && e.from === cur && !seen.has(e.to)) { seen.add(e.to); todo.push(e.to); } });
+  }
+  return false;
+}
+function addEdge(from, to) {
+  if (state.edges.some(e => e.from === from && e.to === to)) { toast("Those two pieces are already connected."); render(); return; }
+  pushUndo();
+  const a = node(from), b = node(to);
+  // an arrow back to a piece that already leads here is a Loop back
+  const loop = reaches(to, from);
+  const e = { id: nextId("e"), from, to, label: "", loop, bend: loop ? -300 : 0 };
+  state.edges.push(e);
+  sel = { type: "edge", id: e.id };
+  changed();
+  const inp = document.getElementById("edgeLabel"); if (inp && (loop || a.kind === "decision")) inp.focus();
+}
+function addNode(kind) {
+  pushUndo();
+  const r = svg.getBoundingClientRect();
+  let x = Math.round(view.x + r.width / 2 / view.s), y = Math.round(view.y + r.height / 2 / view.s);
+  // if a piece is selected, drop the new one below it and connect them
+  let from = null;
+  if (sel && sel.type === "node") { const s = node(sel.id); from = s; x = s.x; y = s.y + geom(s).h / 2 + 70 + (kind === "decision" ? 40 : 20); }
+  while (state.nodes.some(n => Math.abs(n.x - x) < 30 && Math.abs(n.y - y) < 30)) { x += 24; y += 24; }
+  const n = { id: nextId("n"), kind, text: "", x, y };
+  state.nodes.push(n);
+  if (from) state.edges.push({ id: nextId("e"), from: from.id, to: n.id, label: "", loop: false, bend: 0 });
+  sel = { type: "node", id: n.id };
+  changed();
+  const ta = document.getElementById("pieceText"); if (ta) ta.focus();
+}
+function deleteSel() {
+  if (!sel) return;
+  pushUndo();
+  if (sel.type === "node") { state.nodes = state.nodes.filter(n => n.id !== sel.id); state.edges = state.edges.filter(e => e.from !== sel.id && e.to !== sel.id); }
+  else state.edges = state.edges.filter(e => e.id !== sel.id);
+  sel = null; changed();
+}
+
+/* ---------- Python hints ---------- */
+function ident(s) { const m = String(s).match(/[A-Za-z_][A-Za-z0-9_]*/); return m ? m[0] : ""; }
+function varName(n) { return ident(n.text) || "choice"; }
+function incomingVar(n) {
+  const v = state.edges.filter(e => e.to === n.id && !e.loop).map(e => node(e.from)).find(m => m && m.kind === "variable");
+  if (v) return varName(v);
+  const names = state.nodes.filter(m => m.kind === "variable").map(varName);
+  return names.find(nm => n.text.includes(nm)) || "choice";
+}
+function pyFor(n) {
+  const t = n.text.trim();
+  switch (n.kind) {
+    case "start": return /thank|end|bye/i.test(t) ? `print("${t || "Thanks for Playing"}")` : `print("----------------------")\nprint("   ${t || "STORY TITLE"}")\nprint("----------------------")`;
+    case "story": {
+      const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/);
+      const fn = m ? m[1] : sceneName(t);
+      const params = m ? m[2].trim() : "";
+      return `def ${fn}(${params}):\n    print("...")\n    print("...")\n\n# later, where this piece sits in the chart:\n${fn}(${params})`;
+    }
+    case "pause": return `input("${pauseText(t).replace(/"/g, '\\"')}")\nos.system('clear')   # optional`;
+    case "ask": { const v = state.edges.filter(e => e.from === n.id).map(e => node(e.to)).find(m => m && m.kind === "variable"); return `${v ? varName(v) : "choice"} = input("${t || "Your question?"} ")`; }
+    case "variable": return /=/.test(t) ? `${t}` : `${varName(n)} = input("...")   # the Ask before it fills this`;
+    case "decision": {
+      const v = incomingVar(n);
+      const lower = /^(True|False)$/.test(v) || /^has_|^is_/.test(v) ? "" : ".lower()";
+      if (!lower) return `if ${v}:\n    # the piece the "yes" exit points to\nelse:\n    # the piece the "no" exit points to`;
+      return `if ${v}${lower} == "first answer":\n    # the piece that exit arrow points to\nelif ${v}${lower} == "second answer":\n    # the piece that exit arrow points to\n\n# one if or elif per exit arrow`;
+    }
+  }
+  return "";
+}
+function pyForEdge(e) {
+  const a = node(e.from), b = node(e.to);
+  if (e.loop) {
+    return `while ${e.label.trim() ? "<" + e.label.trim() + ">" : "<condition>"}:\n    # go back to: ${KINDS[b.kind].name} "${b.text.trim()}"\n    ...`;
+  }
+  if (a.kind === "decision") return `# This exit is one branch of the if / elif.\n# Its label "${e.label.trim() || "?"}" is the answer that picks it.`;
+  return `# Runs next: the code for this arrow's\n# end piece goes right after the start piece.`;
+}
+
+/* ---------- Detail panel ---------- */
+const detail = document.getElementById("detail");
+function renderDetail() {
+  if (!sel || (sel.type === "node" && !node(sel.id)) || (sel.type === "edge" && !edge(sel.id))) {
+    sel = null;
+    detail.innerHTML = `<h2>Nothing selected</h2><p class="empty">Click a piece or an arrow to change it. Click a piece in the tray to add one. If a piece is selected, the new one goes under it with an arrow already drawn.</p><p class="stats">${state.nodes.length} pieces · ${state.edges.length} arrows · ${state.edges.filter(e => e.loop).length} Loop backs</p>`;
+    return;
+  }
+  if (sel.type === "node") {
+    const n = node(sel.id);
+    detail.innerHTML = `<h2>${esc(KINDS[n.kind].name)} piece</h2>
+      <p class="note">${esc(KINDS[n.kind].help)}</p>
+      <div class="kind-row"><label for="kindSel">Piece</label><select id="kindSel">${ORDER.map(k => `<option value="${k}"${k === n.kind ? " selected" : ""}>${KINDS[k].name}</option>`).join("")}</select></div>
+      <label class="field-label" for="pieceText">Text on the piece</label>
+      <textarea id="pieceText" placeholder="${esc(placeholderFor(n.kind))}">${esc(n.text)}</textarea>
+      <span class="field-label">In Python, roughly</span>
+      <pre class="py" id="pyOut">${esc(pyFor(n))}</pre>
+      <div class="row-btns"><button type="button" id="dupBtn">Duplicate</button><button type="button" id="delBtn2">Delete piece</button></div>`;
+    const ta = document.getElementById("pieceText");
+    let pushed = false;
+    ta.addEventListener("input", () => { if (!pushed) { pushUndo(); pushed = true; } n.text = ta.value; render(); document.getElementById("pyOut").textContent = pyFor(n); if (showFlags) { runCheck(false); render(); } autosave(); });
+    ta.addEventListener("blur", () => { pushed = false; });
+    document.getElementById("kindSel").addEventListener("change", ev => { pushUndo(); n.kind = ev.target.value; changed(); });
+    document.getElementById("dupBtn").addEventListener("click", () => { pushUndo(); const c = { ...n, id: nextId("n"), x: n.x + 40, y: n.y + 40 }; state.nodes.push(c); sel = { type: "node", id: c.id }; changed(); });
+    document.getElementById("delBtn2").addEventListener("click", deleteSel);
+  } else {
+    const e = edge(sel.id); const a = node(e.from), b = node(e.to);
+    detail.innerHTML = `<h2>${e.loop ? "Loop back arrow" : "Arrow"}</h2>
+      <p class="note">From <b>${esc(KINDS[a.kind].name)}</b> “${esc(a.text.trim() || "…")}” to <b>${esc(KINDS[b.kind].name)}</b> “${esc(b.text.trim() || "…")}”.</p>
+      <label class="chk"><input type="checkbox" id="loopChk"${e.loop ? " checked" : ""}><span><b>Loop back</b> (a while loop). Goes back to an earlier piece and repeats while its condition is true.</span></label>
+      <label class="field-label" for="edgeLabel">${e.loop ? "Keep looping while…" : a.kind === "decision" ? "Answer that picks this path" : "Label (optional)"}</label>
+      <input type="text" id="edgeLabel" value="${esc(e.label)}" placeholder="${e.loop ? "choice is not shoot or save" : a.kind === "decision" ? "shoot" : ""}">
+      <span class="field-label">In Python, roughly</span>
+      <pre class="py" id="pyOut">${esc(pyForEdge(e))}</pre>
+      <p class="note">Drag the blue dot on the arrow to curve it around other pieces.</p>
+      <div class="row-btns"><button type="button" id="flipBtn">Flip direction</button><button type="button" id="straightBtn">Straighten</button><button type="button" id="delBtn2">Delete arrow</button></div>`;
+    const inp = document.getElementById("edgeLabel");
+    let pushed = false;
+    inp.addEventListener("input", () => { if (!pushed) { pushUndo(); pushed = true; } e.label = inp.value; render(); document.getElementById("pyOut").textContent = pyForEdge(e); if (showFlags) { runCheck(false); render(); } autosave(); });
+    inp.addEventListener("blur", () => { pushed = false; });
+    document.getElementById("loopChk").addEventListener("change", ev => { pushUndo(); e.loop = ev.target.checked; if (e.loop && !e.bend) e.bend = -300; changed(); });
+    document.getElementById("flipBtn").addEventListener("click", () => { pushUndo(); [e.from, e.to] = [e.to, e.from]; e.bend = -(e.bend || 0); changed(); });
+    document.getElementById("straightBtn").addEventListener("click", () => { pushUndo(); e.bend = 0; changed(); });
+    document.getElementById("delBtn2").addEventListener("click", deleteSel);
+  }
+}
+function placeholderFor(k) {
+  return { start: "Title screen  (or: Thanks for Playing)", story: "introduction()", pause: "Press Enter to continue", ask: "shoot or save?", variable: "choice", decision: "shoot or save?" }[k];
+}
+
+/* ---------- Chart check ---------- */
+const checkOut = document.getElementById("checkOut");
+function runCheck(announce = true) {
+  const issues = [];
+  const add = (ids, msg) => { issues.push({ ids, msg }); };
+  const outs = id => state.edges.filter(e => e.from === id);
+  const ins = id => state.edges.filter(e => e.to === id);
+  const se = state.nodes.filter(n => n.kind === "start");
+  if (!se.some(n => !ins(n.id).length && outs(n.id).length)) add(se.map(n => n.id), "Your chart needs a Start piece with an arrow leading out of it.");
+  if (!se.some(n => ins(n.id).length && !outs(n.id).length)) add(se.map(n => n.id), "Your chart needs an End piece that arrows lead into (for example, Thanks for Playing).");
+  state.nodes.forEach(n => {
+    const name = KINDS[n.kind].name;
+    const label = n.text.trim() ? `“${n.text.trim().slice(0, 40)}”` : "(blank)";
+    if (!n.text.trim()) add([n.id], `${name} piece is blank. Write what it says or does.`);
+    if (n.kind !== "start") {
+      if (!ins(n.id).length) add([n.id], `${name} ${label} has no arrow coming in, so the game can never reach it.`);
+      if (!outs(n.id).length) add([n.id], `${name} ${label} has no arrow going out, so the game gets stuck there.`);
+    } else if (!ins(n.id).length && !outs(n.id).length) add([n.id], `Start / End ${label} is not connected to anything.`);
+    if (n.kind === "ask" && !outs(n.id).some(e => { const t = node(e.to); return t && t.kind === "variable"; }))
+      add([n.id], `Ask ${label} needs an arrow to a Variable piece, so the answer gets stored.`);
+    if (n.kind === "decision") {
+      const ex = outs(n.id).filter(e => !e.loop);
+      if (ex.length < 2) add([n.id], `Decision ${label} needs at least two exit arrows, one for each answer.`);
+      ex.forEach(e => { if (!e.label.trim()) add([e.id, n.id], `An exit from Decision ${label} has no label. Write the answer that picks it.`); });
+      const labs = ex.map(e => e.label.trim().toLowerCase()).filter(Boolean);
+      if (new Set(labs).size !== labs.length) add([n.id], `Two exits from Decision ${label} have the same label, so Python can't tell them apart.`);
+      const fromVar = ins(n.id).some(e => { const s = node(e.from); return s && s.kind === "variable"; });
+      const names = state.nodes.filter(m => m.kind === "variable").map(varName);
+      if (!fromVar && !names.some(nm => n.text.includes(nm))) add([n.id], `Which Variable does Decision ${label} read? Draw an arrow from that Variable, or name it on the Decision.`);
+    }
+  });
+  state.edges.forEach(e => {
+    const a = node(e.from), b = node(e.to);
+    if (e.loop && !e.label.trim()) add([e.id], `A Loop back arrow needs its while condition, like “choice is not shoot or save”.`);
+    if (e.loop && a && b && !reaches(e.to, e.from)) add([e.id], `A Loop back has to go back to an earlier piece, one that leads to where it starts. This one goes somewhere the game hasn't been yet.`);
+    if (!e.loop && a && b && reaches(e.to, e.from, e.id)) add([e.id], `This arrow goes back to an earlier piece, which makes the game repeat. If it should, tick "Loop back" and write its while condition.`);
+  });
+  const reminders = [];
+  state.nodes.filter(n => n.kind === "ask").forEach(n => {
+    // only questions whose answer picks a path (the Variable leads into a Decision) need re-asking
+    const vars = state.edges.filter(e => e.from === n.id && !e.loop).map(e => node(e.to)).filter(m => m && m.kind === "variable");
+    const choosesPath = vars.some(v => state.edges.some(e => e.from === v.id && !e.loop && node(e.to) && node(e.to).kind === "decision"));
+    if (choosesPath && !state.edges.some(e => e.loop && e.to === n.id)) reminders.push(`Ask “${(n.text.trim() || "(blank)").slice(0, 40)}” has no Loop back, so a typo won't be asked again. Mild and up need one for every choice.`);
+  });
+  flags = new Map();
+  issues.forEach((iss, i) => iss.ids.forEach(id => { if (!flags.has(id)) flags.set(id, []); if (flags.get(id).length < 2) flags.get(id).push(i + 1); }));
+  showFlags = true;
+  renderCheck(issues, reminders);
+  if (announce) toast(issues.length ? `Found ${issues.length} thing${issues.length > 1 ? "s" : ""} to fix.` : "No problems found.");
+  return issues;
+}
+function renderCheck(issues, reminders = []) {
+  const rem = reminders.length ? `<span class="field-label">Reminders</span><ul class="note" style="margin:0;padding-left:1.1em;display:grid;gap:4px">${reminders.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : "";
+  if (!issues.length) {
+    checkOut.innerHTML = `<h2>Chart check</h2><p class="issues"><span class="good">✓ Every piece is connected, every Decision has labeled exits, and every Loop back has a condition.</span></p><p class="note">The checker can't judge your story. Trace each path with your finger and make sure it makes sense.</p>${rem}<div class="row-btns"><button type="button" id="hideCheck">Hide check</button></div>`;
+  } else {
+    checkOut.innerHTML = `<h2>Chart check: ${issues.length} to fix</h2><ul class="issues">${issues.map((iss, i) => `<li><button type="button" data-goto="${iss.ids[0] || ""}"><b>${i + 1}</b><span>${esc(iss.msg)}</span></button></li>`).join("")}</ul><p class="note">Numbered dots on the canvas show where each problem is. The list updates as you fix things.</p>${rem}<div class="row-btns"><button type="button" id="hideCheck">Hide check</button></div>`;
+    checkOut.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => {
+      const id = b.dataset.goto; if (!id) return;
+      const n = node(id), e = edge(id);
+      sel = n ? { type: "node", id } : e ? { type: "edge", id } : null;
+      const target = n || (e && node(e.from));
+      if (target) { const r = svg.getBoundingClientRect(); view.x = target.x - r.width / 2 / view.s; view.y = target.y - r.height / 2 / view.s; }
+      render(); renderDetail();
+    }));
+  }
+  document.getElementById("hideCheck").addEventListener("click", () => { showFlags = false; flags = new Map(); checkOut.innerHTML = ""; render(); });
+}
+
+/* ---------- Code outline (a starting file built from the student's own chart) ---------- */
+// "Introduction: the Happylife Home" -> introduction ; "Author's ending - the lions" -> authors_ending
+function sceneName(t, idx) {
+  let head = String(t).split(/[:\u2013\u2014(]| - /)[0].replace(/['\u2019]/g, "");
+  let words = head.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (words.length > 3) words = words.slice(0, 3);
+  let name = words.join("_");
+  if (/^(ending|end|scene)$/.test(name)) {
+    // "ENDING: The Rescue" -> ending_rescue, so endings stay apart
+    const rest = String(t).split(/[:\u2013\u2014]| - /).slice(1).join(" ").replace(/['\u2019]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(w => w && w !== "the" && w !== "a");
+    if (rest.length) name += "_" + rest.slice(0, 2).join("_");
+  }
+  if (!name) name = "scene_" + (idx || 1); else if (/^[0-9]/.test(name)) name = "scene_" + name;
+  return name;
+}
+const GENERIC_PAUSE = /^(pause|press enter|enter|wait|)$/i;
+const GENERIC_TITLE = /^(title|title screen|start|start screen|)$/i;
+const GENERIC_END = /^(end|the end|end screen|finish|)$/i;
+function pauseText(t) { t = String(t).trim(); return GENERIC_PAUSE.test(t) || /\(\)$/.test(t) ? "Press Enter to continue" : t; }
+function pyStr(t) { return String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"'); }
+function storyFn(n, idx) {
+  const t = n.text.trim();
+  const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/);
+  if (m) {
+    const args = m[2].split(",").map(a => a.trim()).filter(Boolean);
+    const params = args.map((a, i) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(a) ? a : "value" + (args.length > 1 ? i + 1 : ""));
+    return { name: m[1], params: params.join(", "), call: `${m[1]}(${args.join(", ")})` };
+  }
+  const name = sceneName(t, idx);
+  return { name, params: "", call: name + "()" };
+}
+function buildOutline() {
+  const outs = id => state.edges.filter(e => e.from === id && !e.loop);
+  const loopsFrom = id => state.edges.filter(e => e.from === id && e.loop);
+  const loopsInto = id => state.edges.filter(e => e.to === id && e.loop);
+  const fnOf = new Map(); const defs = new Map();
+  state.nodes.filter(n => n.kind === "story").forEach((n, i) => {
+    const f = storyFn(n, i + 1);
+    const prev = defs.get(f.name);
+    if (prev && !/^[A-Za-z_][A-Za-z0-9_]*\s*\(/.test(n.text.trim()) && !prev.texts.includes(n.text.trim())) {
+      let k = 2; while (defs.has(f.name + "_" + k)) k++;
+      f.name = f.name + "_" + k; f.call = f.name + "()";
+    }
+    fnOf.set(n.id, f);
+    if (!defs.has(f.name)) defs.set(f.name, { f, texts: [] });
+    defs.get(f.name).texts.push(n.text.trim());
+  });
+  const callRe = /^([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)$/;
+  const helpers = new Map();
+  state.nodes.filter(n => (n.kind === "start" || n.kind === "pause") && callRe.test(n.text.trim())).forEach(n => {
+    const nm = n.text.trim().match(callRe)[1];
+    if (!defs.has(nm) && !helpers.has(nm)) helpers.set(nm, n.kind);
+  });
+  const start = state.nodes.find(n => n.kind === "start" && !state.edges.some(e => e.to === n.id) && outs(n.id).length);
+  if (!start) return null;
+
+  function reachDist(from, skip) {
+    const d = new Map([[from, 0]]), q = [from];
+    while (q.length) { const c = q.shift(); outs(c).forEach(e => { if (e.to !== skip && !d.has(e.to)) { d.set(e.to, d.get(c) + 1); q.push(e.to); } }); }
+    return d;
+  }
+  function mergePoint(dec) {
+    const ts = outs(dec.id).map(e => e.to); if (ts.length < 2) return ts[0] || null;
+    const ds = ts.map(t => reachDist(t, dec.id));
+    let best = null, bestScore = Infinity;
+    ds[0].forEach((_, id) => { if (ds.every(d => d.has(id))) { const sc = Math.max(...ds.map(d => d.get(id))); if (sc < bestScore) { bestScore = sc; best = id; } } });
+    return best;
+  }
+  const varAfter = ask => outs(ask.id).map(e => node(e.to)).find(m => m && m.kind === "variable");
+  const nameOfVar = v => v ? varName(v) : "answer";
+
+  // describe a branch in words, for the TODO comment under a Decision
+  function describe(id, stop, depth, seen) {
+    const pad = "#   " + "    ".repeat(depth), lines = [];
+    while (id && id !== stop && !seen.has(id)) {
+      seen.add(id); const n = node(id); let next = (outs(id)[0] || {}).to;
+      if (n.kind === "story") lines.push(pad + fnOf.get(id).call);
+      else if (n.kind === "pause") lines.push(pad + "Pause (Press Enter)");
+      else if (n.kind === "start") lines.push(pad + "then the End piece");
+      else if (n.kind === "variable") lines.push(pad + (/=/.test(n.text) ? n.text.trim() : "store it in " + nameOfVar(n)));
+      else if (n.kind === "ask") {
+        const v = varAfter(n); lines.push(pad + `ask "${n.text.trim()}" and store it in ${nameOfVar(v)}` + (v && loopsFrom(v.id).some(e => e.to === n.id) ? " (with its Loop back)" : ""));
+        if (v) { seen.add(v.id); next = (outs(v.id)[0] || {}).to; }
+      } else if (n.kind === "decision") {
+        const m = mergePoint(n);
+        lines.push(pad + `then Decision "${n.text.trim()}":`);
+        outs(id).forEach(e => { lines.push(pad + `${e.label.trim() || "(no label)"} ->`); lines.push(...describe(e.to, m === stop ? stop : m || stop, depth + 1, new Set(seen))); });
+        next = m;
+      }
+      id = next;
+    }
+    return lines;
+  }
+
+  const L = [];
+  L.push("import os", "");
+  L.push("# CODE OUTLINE made from your flowchart" + (state.title.trim() ? ": " + state.title.trim() : ""));
+  L.push("# Replace each \"pass\" with print() lines that tell that part of YOUR story.");
+  L.push("# Run your program after every function you finish.", "");
+  defs.forEach(({ f, texts }) => {
+    L.push(`def ${f.name}(${f.params}):`);
+    [...new Set(texts)].forEach(t => L.push(`    # Story piece: ${t}`));
+    L.push("    pass", "");
+  });
+  helpers.forEach((kind, nm) => {
+    if (kind === "pause") L.push(`def ${nm}():`, "    # Pause piece", '    input("Press Enter to continue")', "    os.system('clear')", "");
+    else L.push(`def ${nm}():`, "    # Start / End piece: print your title screen here", "    pass", "");
+  });
+  L.push("", "# ======== The game: your flowchart, top to bottom ========", "");
+  const seen = new Set(); let id = start.id;
+  const assigned = new Set();
+  const needValues = call => {
+    const m = call.match(/\(([^)]*)\)/); if (!m) return;
+    m[1].split(",").map(a => a.trim()).filter(a => /^[A-Za-z_][A-Za-z0-9_]*$/.test(a) && !/^(True|False|None)$/.test(a)).forEach(a => {
+      if (!assigned.has(a)) { L.push(`# TODO: give ${a} a starting value before this line, or Python stops with a NameError.`); assigned.add(a); }
+    });
+  };
+  while (id && !seen.has(id)) {
+    seen.add(id); const n = node(id); let next = (outs(id)[0] || {}).to;
+    loopsInto(id).filter(e => n.kind !== "ask").forEach(e => {
+      L.push(`# ---- Loop back starts here: ${e.label.trim() || "(write its condition)"} ----`,
+        "# TODO: start a while loop here. Everything down to the end of this Loop back", "#       goes inside it, indented 4 spaces.", "");
+    });
+    const asCall = (n.kind === "start" || n.kind === "pause") && callRe.test(n.text.trim()) ? n.text.trim() : null;
+    if (asCall) {
+      L.push(asCall); if (n.kind === "pause") L.push("");
+    } else if (n.kind === "start" && n.id === start.id) {
+      L.push("# ---- Start: title screen ----", 'print("----------------------------------------")', `print("   ${pyStr(GENERIC_TITLE.test(n.text.trim()) ? (state.title.trim() || "YOUR STORY TITLE") : n.text.trim())}")`, 'print("----------------------------------------")', "");
+    } else if (n.kind === "start") {
+      L.push("# ---- End ----", 'print("----------------------------------------")', `print("   ${pyStr(GENERIC_END.test(n.text.trim()) ? "Thanks for Playing" : n.text.trim())}")`, 'print("----------------------------------------")');
+    } else if (n.kind === "story") {
+      needValues(fnOf.get(id).call);
+      L.push(fnOf.get(id).call);
+    } else if (n.kind === "pause") {
+      L.push(`input("${pyStr(pauseText(n.text))}")`, "os.system('clear')", "");
+    } else if (n.kind === "ask") {
+      const v = varAfter(n);
+      L.push("", `# ---- Ask + Variable ----`, `${nameOfVar(v)} = input("${pyStr(n.text.trim() || "Your question?")} ")`);
+      assigned.add(nameOfVar(v));
+      if (v && !loopsFrom(v.id).some(e => e.to === n.id) && outs(v.id).some(e => node(e.to) && node(e.to).kind === "decision"))
+        L.push("# TODO: your chart has no Loop back here yet. Add one so a typo gets asked again.");
+      if (v) {
+        seen.add(v.id); next = (outs(v.id)[0] || {}).to;
+        loopsFrom(v.id).forEach(e => {
+          if (e.to === n.id) L.push("", `# ---- Loop back: ${e.label.trim() || "(write its condition)"} ----`, "# TODO: write a while loop that asks again until the answer is one you planned for.", "#       See \"Loop back\" in From Flowchart to Python.");
+          else L.push("", `# ---- end of the Loop back that starts at ${KINDS[node(e.to).kind].name} "${node(e.to).text.trim()}" ----`, `# TODO: it repeats while: ${e.label.trim() || "(write its condition)"}`);
+        });
+      }
+      L.push("");
+    } else if (n.kind === "variable") {
+      L.push(/=/.test(n.text) ? n.text.trim() : `# ${varName(n)} stores an answer here`);
+      if (/=/.test(n.text)) assigned.add(varName(n));
+    } else if (n.kind === "decision") {
+      const m = mergePoint(n);
+      L.push("", `# ---- Decision: ${n.text.trim() || "(blank)"} ----`, "# TODO: write an if / elif here (see \"Decision\" in From Flowchart to Python).", "#       Each exit arrow is one branch:");
+      outs(id).forEach(e => { L.push(`#   ${e.label.trim() || "(no label)"} ->`); L.push(...describe(e.to, m, 1, new Set(seen))); });
+      L.push("");
+      state.nodes.filter(x => x.kind === "variable" && /=/.test(x.text) && reachDist(n.id).has(x.id)).forEach(x => assigned.add(varName(x)));
+      next = m;
+    }
+    loopsFrom(id).filter(e => n.kind !== "variable").forEach(e => L.push(`# ---- end of the Loop back: repeats while ${e.label.trim() || "(write its condition)"} ----`));
+    id = next;
+  }
+  return L.join("\n").replace(/\n{4,}/g, "\n\n\n") + "\n";
+}
+function showOutline() {
+  const code = buildOutline();
+  const box = document.getElementById("outlineBox");
+  if (!code) { toast("Add a Start piece with an arrow leading out of it first."); return; }
+  document.getElementById("outlineCode").textContent = code;
+  // show the chart's problems first: an outline from a broken chart looks finished but isn't
+  const keepFlags = showFlags;
+  const issues = runCheck(false);
+  if (!keepFlags) { showFlags = false; flags = new Map(); checkOut.innerHTML = ""; }
+  render();
+  const fb = document.getElementById("outlineFlags");
+  if (issues.length) {
+    fb.innerHTML = `<b>Fix your chart first.</b> Check my chart found ${issues.length} thing${issues.length > 1 ? "s" : ""}, so this outline may be missing pieces:<ul>${issues.slice(0, 4).map(i => `<li>${esc(i.msg)}</li>`).join("")}</ul>${issues.length > 4 ? `<span>…and ${issues.length - 4} more. Press Check my chart to see them all.</span>` : ""}`;
+    fb.hidden = false;
+  } else fb.hidden = true;
+  box.hidden = false; document.getElementById("copyOutline").focus();
+}
+document.getElementById("outlineBtn").addEventListener("click", showOutline);
+document.getElementById("closeOutline").addEventListener("click", () => { document.getElementById("outlineBox").hidden = true; });
+document.getElementById("copyOutline").addEventListener("click", () => {
+  const code = document.getElementById("outlineCode").textContent;
+  const pick = () => { const r = document.createRange(); r.selectNodeContents(document.getElementById("outlineCode")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Selected. Press Ctrl+C to copy."); };
+  try { navigator.clipboard.writeText(code).then(() => toast("Copied. Paste it into your CodeHS Sandbox."), pick); } catch (e) { pick(); }
+});
+
+/* ---------- Files: autosave, project files, PNG ---------- */
+const KEY = "adventure-flowchart-v1";
+let saveTimer = null;
+function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }, 400); }
+function validState(s) {
+  return s && Array.isArray(s.nodes) && Array.isArray(s.edges) && s.nodes.every(n => n && typeof n.id === "string" && KINDS[n.kind] && typeof n.x === "number" && typeof n.y === "number");
+}
+function cleanState(s) {
+  return {
+    title: String(s.title || ""),
+    nodes: s.nodes.map(n => ({ id: n.id, kind: n.kind, text: String(n.text || ""), x: n.x, y: n.y })),
+    edges: s.edges.filter(e => e && s.nodes.some(n => n.id === e.from) && s.nodes.some(n => n.id === e.to)).map(e => ({ id: String(e.id), from: e.from, to: e.to, label: String(e.label || ""), loop: !!e.loop, bend: Number(e.bend) || 0 })),
+  };
+}
+function slug() { return (state.title.trim() || "my-flowchart").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "my-flowchart"; }
+
+let downloads = null;
+try { if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(d => { downloads = d; }).catch(() => {}); } catch (e) {}
+async function offerFile(filename, blob) {
+  if (downloads) {
+    try { await downloads.save({ filename, data: blob }); toast("Saved " + filename); return; }
+    catch (e) { if (e && e.code === "declined") { toast("Save cancelled."); return; } if (e && e.code === "rate_limited") { toast("A save is already waiting for you. Finish that one first."); return; } }
+  }
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("Downloading " + filename);
+  } catch (e) { toast("Saving isn't available here. Open the builder file directly in your browser."); }
+}
+function saveProject() {
+  const blob = new Blob([JSON.stringify({ app: "adventure-flowchart", version: 1, ...state }, null, 1)], { type: "application/json" });
+  offerFile(slug() + ".json", blob);
+}
+function savePNG() {
+  const b = bounds(); const pad = 40; const titleH = state.title.trim() ? 44 : 0;
+  const W = Math.ceil(b.w + pad * 2), H = Math.ceil(b.h + pad * 2 + titleH);
+  const saved = sel; sel = null;
+  const { markup } = chartMarkup({ export: true });
+  sel = saved;
+  const title = state.title.trim() ? `<text x="${pad}" y="${pad + 8}" font-family="${CHART_FONT}" font-size="22" font-weight="bold" fill="${INK}">${esc(state.title.trim())}</text>` : "";
+  const doc = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs().replace(/<pattern[\s\S]*<\/pattern>/, "")}<rect width="${W}" height="${H}" fill="#ffffff"/>${title}<g transform="translate(${pad - b.x},${pad + titleH - b.y})">${markup}</g></svg>`;
+  const img = new Image();
+  const scale = Math.min(2, 8000 / Math.max(W, H));
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = Math.round(W * scale); c.height = Math.round(H * scale);
+    const ctx = c.getContext("2d"); ctx.scale(scale, scale); ctx.drawImage(img, 0, 0);
+    c.toBlob(blob => { if (blob) offerFile(slug() + ".png", blob); else toast("Couldn't make the picture. Try again."); }, "image/png");
+  };
+  img.onerror = () => toast("Couldn't make the picture. Try again.");
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(doc);
+}
+function openFile(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const s = JSON.parse(fr.result);
+      if (!validState(s)) throw new Error("bad");
+      pushUndo(); state = cleanState(s); sel = null; showFlags = false; flags = new Map(); checkOut.innerHTML = "";
+      document.getElementById("chartTitle").value = state.title;
+      changed(); fit(true); toast("Opened " + file.name);
+    } catch (e) { toast("That file isn't a flowchart project. Pick the .json file you saved from here."); }
+  };
+  fr.readAsText(file);
+}
+
+/* ---------- Examples (A Sound of Thunder) ---------- */
+function build(title, list, edges) {
+  const C = 270, R = 132;
+  const nodes = list.map(([id, kind, text, c, r]) => ({ id, kind, text, x: Math.round(c * C), y: Math.round(r * R) }));
+  return { title, nodes, edges: edges.map(([from, to, label, loop, bend], i) => ({ id: "e" + (i + 1), from, to, label: label || "", loop: !!loop, bend: bend || 0 })) };
+}
+const EXAMPLES = {
+  mild: () => build("A Sound of Thunder (Mild)", [
+    ["S", "start", "Title screen", 0, 0], ["P0", "pause", "Press Enter to Start", 0, 1], ["I", "story", "introduction()", 0, 2],
+    ["P1", "pause", "Press Enter", 0, 3], ["R", "story", "rising_action()", 0, 4], ["P2", "pause", "Press Enter", 0, 5],
+    ["C", "story", "climax()", 0, 6], ["A", "ask", "shoot or save?", 0, 7], ["V", "variable", "choice", 0, 8],
+    ["D", "decision", "shoot or save?", 0, 9.15], ["E1", "story", "original_ending()", -0.62, 10.4], ["E2", "story", "alternate_ending()", 0.62, 10.4],
+    ["P3", "pause", "Press Enter", 0, 11.4], ["X", "start", "Thanks for Playing", 0, 12.4],
+  ], [
+    ["S", "P0"], ["P0", "I"], ["I", "P1"], ["P1", "R"], ["R", "P2"], ["P2", "C"], ["C", "A"], ["A", "V"],
+    ["V", "A", "choice is not shoot or save", true, -300], ["V", "D", "valid answer"], ["D", "E1", "shoot"], ["D", "E2", "save"],
+    ["E1", "P3"], ["E2", "P3"], ["P3", "X"],
+  ]),
+  medium: () => build("A Sound of Thunder (Medium)", [
+    ["S", "start", "title_screen()", 0, 0], ["AN", "ask", "What is your name?", 0, 1], ["VN", "variable", "name", 0, 2],
+    ["I", "story", "introduction()", 0, 3], ["P1", "pause", "next_scene()", 0, 4], ["R", "story", "rising_action()", 0, 5],
+    ["A1", "ask", "follow or stay? (path_decision)", 0, 6], ["V1", "variable", "choice", 0, 7], ["D1", "decision", "follow or stay?", 0, 8.15],
+    ["E1", "story", "ending_off_the_path()", -1.15, 9.4], ["P2", "pause", "next_scene()", 0, 9.4], ["C", "story", "climax()", 0, 10.4],
+    ["A2", "ask", "shoot or save? (climax_decision)", 0, 11.4], ["V2", "variable", "choice", 0, 12.4], ["D2", "decision", "shoot or save?", 0, 13.55],
+    ["E2", "story", "ending_original()", -0.62, 14.8], ["E3", "story", "ending_alternate()", 0.62, 14.8], ["X", "start", "Thanks for Playing", 0, 16],
+  ], [
+    ["S", "AN"], ["AN", "VN"], ["VN", "I"], ["I", "P1"], ["P1", "R"], ["R", "A1"], ["A1", "V1"],
+    ["V1", "A1", "choice is not follow or stay", true, -300], ["V1", "D1", "valid answer"], ["D1", "E1", "follow"], ["D1", "P2", "stay"],
+    ["P2", "C"], ["C", "A2"], ["A2", "V2"], ["V2", "A2", "choice is not shoot or save", true, -300], ["V2", "D2", "valid answer"],
+    ["D2", "E2", "shoot"], ["D2", "E3", "save"], ["E1", "X", "", false, 430], ["E2", "X"], ["E3", "X"],
+  ]),
+  spicy: () => build("A Sound of Thunder (Spicy)", [
+    ["S", "start", "title_screen()", 0, 0], ["AN", "ask", "What is your name?", 0, 1], ["VN", "variable", "name", 0, 2],
+    ["I", "story", "introduction(name, has_butterfly)", 0, 3], ["P1", "pause", "next_scene()", 0, 4], ["R", "story", "rising_action(name, has_butterfly)", 0, 5],
+    ["A1", "ask", "catch or leave? (butterfly_decision)", 0, 6], ["V1", "variable", "choice", 0, 7], ["D1", "decision", "catch or leave?", 0, 8.15],
+    ["VB1", "variable", "has_butterfly = True", -0.62, 9.4], ["VB2", "variable", "has_butterfly = False", 0.62, 9.4], ["P2", "pause", "next_scene()", 0, 10.4],
+    ["C", "story", "climax(has_butterfly)", 0, 11.4], ["A2", "ask", "shoot or save? (climax_decision)", 0, 12.4], ["V2", "variable", "choice", 0, 13.4],
+    ["D2", "decision", "shoot or save?", 0, 14.55], ["EO", "story", "ending_original(has_butterfly)", -1.1, 15.8], ["ER", "story", "ending_rescue(name, has_butterfly)", 1.1, 15.8],
+    ["D3", "decision", "has_butterfly?", -1.1, 17.05], ["D4", "decision", "has_butterfly?", 1.1, 17.05],
+    ["N1", "story", "changed_world('worse'), then ENDING: Double Trouble", -1.65, 18.5], ["N2", "story", "changed_world('bad'), then ENDING: The Original", -0.55, 18.5],
+    ["N3", "story", "changed_world('bad'), then ENDING: The Souvenir", 0.55, 18.5], ["N4", "story", "ENDING: The Rescue", 1.65, 18.5],
+    ["A3", "ask", "play again? (ask)", 0, 19.8], ["V3", "variable", "again", 0, 20.8], ["X", "start", "Thanks for Playing", 0, 21.8],
+  ], [
+    ["S", "AN"], ["AN", "VN"], ["VN", "I"], ["I", "P1"], ["P1", "R"], ["R", "A1"], ["A1", "V1"],
+    ["V1", "A1", "choice is not catch or leave", true, -300], ["V1", "D1", "valid answer"], ["D1", "VB1", "catch"], ["D1", "VB2", "leave"],
+    ["VB1", "P2"], ["VB2", "P2"], ["P2", "C"], ["C", "A2"], ["A2", "V2"], ["V2", "A2", "choice is not shoot or save", true, -300], ["V2", "D2", "valid answer"],
+    ["D2", "EO", "shoot"], ["D2", "ER", "save"], ["EO", "D3"], ["ER", "D4"],
+    ["D3", "N1", "yes"], ["D3", "N2", "no"], ["D4", "N3", "yes"], ["D4", "N4", "no"],
+    ["N1", "A3"], ["N2", "A3"], ["N3", "A3"], ["N4", "A3"], ["A3", "V3"],
+    ["V3", "A3", "again is not yes or no", true, -300], ["V3", "I", "again is yes (has_butterfly resets to False)", true, -1150], ["V3", "X", "again is no"],
+  ]),
+};
+function loadExample(k) {
+  pushUndo(); state = EXAMPLES[k](); sel = null; showFlags = false; flags = new Map(); checkOut.innerHTML = "";
+  document.getElementById("chartTitle").value = state.title; changed(); fit(true);
+}
+
+/* ---------- Wiring ---------- */
+const tray = document.getElementById("trayBtns");
+const icon = k => {
+  const w = 44, h = 28, p = shapePath(k, w / 2, h / 2, k === "decision" ? 40 : 38, k === "decision" ? 26 : 22);
+  const bars = k === "pause" ? `<path d="M9.5,3 V25 M34.5,3 V25"/>` : "";
+  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${p}"/>${bars}</svg>`;
+};
+ORDER.forEach(k => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "piece-btn";
+  b.innerHTML = icon(k) + `<span>${KINDS[k].name}</span>`; b.title = KINDS[k].help;
+  b.addEventListener("click", () => addNode(k)); tray.appendChild(b);
+});
+document.getElementById("undoBtn").addEventListener("click", undo);
+document.getElementById("delBtn").addEventListener("click", deleteSel);
+document.getElementById("checkBtn").addEventListener("click", () => { runCheck(true); render(); });
+document.getElementById("saveBtn").addEventListener("click", saveProject);
+document.getElementById("pngBtn").addEventListener("click", savePNG);
+document.getElementById("openBtn").addEventListener("click", () => document.getElementById("fileIn").click());
+document.getElementById("fileIn").addEventListener("change", ev => { const f = ev.target.files[0]; if (f) openFile(f); ev.target.value = ""; });
+document.getElementById("zoomIn").addEventListener("click", () => zoomAt(1.2));
+document.getElementById("zoomOut").addEventListener("click", () => zoomAt(1 / 1.2));
+document.getElementById("zoomFit").addEventListener("click", () => fit(false));
+const titleIn = document.getElementById("chartTitle");
+let titlePushed = false;
+titleIn.addEventListener("input", () => { if (!titlePushed) { pushUndo(); titlePushed = true; } state.title = titleIn.value; autosave(); });
+titleIn.addEventListener("blur", () => { titlePushed = false; });
+
+// two-click confirm for actions that replace the chart (the viewer blocks confirm())
+function armed(btn, label, action) {
+  let timer = null; const orig = btn.textContent;
+  return () => {
+    if (btn.classList.contains("armed")) { clearTimeout(timer); btn.classList.remove("armed"); btn.textContent = orig; action(); return; }
+    btn.classList.add("armed"); btn.textContent = label;
+    timer = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = orig; }, 3500);
+  };
+}
+document.getElementById("newBtn").addEventListener("click", armed(document.getElementById("newBtn"), "Click again to clear", () => {
+  pushUndo(); state = blankState(); sel = null; showFlags = false; flags = new Map(); checkOut.innerHTML = ""; titleIn.value = ""; changed(); fit(true); view.s = 1; render();
+  toast("New chart. Undo brings the old one back.");
+}));
+const exSel = document.getElementById("exampleSel");
+exSel.addEventListener("change", () => { const k = exSel.value; exSel.value = ""; if (k) { loadExample(k); toast("Opened the " + k + " example. Undo brings your chart back."); } });
+
+document.addEventListener("keydown", ev => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && !typing) { ev.preventDefault(); undo(); }
+  else if ((ev.key === "Delete" || ev.key === "Backspace") && !typing && sel) { ev.preventDefault(); deleteSel(); }
+  else if (ev.key === "Escape" && !document.getElementById("outlineBox").hidden) { document.getElementById("outlineBox").hidden = true; }
+  else if (ev.key === "Escape") { if (typing) document.activeElement.blur(); sel = null; render(); renderDetail(); }
+});
+function updateButtons() {
+  document.getElementById("undoBtn").disabled = !undoStack.length;
+  document.getElementById("delBtn").disabled = !sel;
+}
+let toastTimer = null;
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600); }
+const _rd = renderDetail;
+renderDetail = function () { _rd(); updateButtons(); };
+new ResizeObserver(() => render()).observe(svg);
+
+/* ---------- Start ---------- */
+let restored = false;
+try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (validState(s)) { state = cleanState(s); restored = true; } } } catch (e) {}
+if (!restored) state = EXAMPLES.mild();
+titleIn.value = state.title;
+uid = state.nodes.length + state.edges.length + 1;
+requestAnimationFrame(() => { fit(true); renderDetail(); });
+})();
+</script>
+
+</body></html>
