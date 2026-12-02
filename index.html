@@ -19,6 +19,7 @@
   --ok: #2c6e49;
   --btn: #f4f6f5;
   --paper: #fbfbf8;
+  --tip-bg: #eef5fb; --tip-rule: #cfe0ee;
   --display: "Bricolage Grotesque", "Atkinson Hyperlegible", "Segoe UI", sans-serif;
   --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -27,13 +28,13 @@
   :root:not([data-theme="light"]) {
     --bg: #121816; --panel: #1a2220; --fg: #e4ebe8; --muted: #9fb0a9; --rule: #2d3a36;
     --accent: #6fb3dc; --accent-ink: #0d1a22; --warn: #f0a070; --warn-bg: #2e2018; --ok: #7fc59d;
-    --btn: #222c29; color-scheme: dark;
+    --btn: #222c29; --tip-bg: #18283a; --tip-rule: #2c4560; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #121816; --panel: #1a2220; --fg: #e4ebe8; --muted: #9fb0a9; --rule: #2d3a36;
   --accent: #6fb3dc; --accent-ink: #0d1a22; --warn: #f0a070; --warn-bg: #2e2018; --ok: #7fc59d;
-  --btn: #222c29; color-scheme: dark;
+  --btn: #222c29; --tip-bg: #18283a; --tip-rule: #2c4560; color-scheme: dark;
 }
 html, body { height: 100%; }
 body {
@@ -109,7 +110,7 @@ textarea { padding: 8px 10px; width: 100%; resize: vertical; min-height: 76px; b
 .dialog { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: hidden; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .dialog h2 { font-family: var(--display); font-size: 1.1rem; margin: 0; }
-.start-here { margin: 0; padding: 10px 12px 10px 2em; background: #eef5fb; border-radius: 8px; font-size: 0.88rem; display: grid; gap: 4px; }
+.start-here { margin: 0; padding: 10px 12px 10px 2em; background: var(--tip-bg); color: var(--fg); border: 1px solid var(--tip-rule); border-radius: 8px; font-size: 0.88rem; display: grid; gap: 4px; }
 .start-here code { font-size: 0.85em; }
 .outline-flags { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: 0.86rem; }
 .outline-flags ul { margin: 4px 0 0; padding-left: 1.2em; }
