@@ -1,4 +1,11 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+</head>
+<body>
 <title>Adventure Flowchart Builder</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=JetBrains+Mono:wght@400&display=swap">
@@ -380,7 +387,9 @@ function chartMarkup(opts) {
       out += `<path d="M${l + 12},${t} V${b} M${r - 12},${t} V${b}" stroke="${isSel ? SEL : INK}" stroke-width="2" fill="none"/>`;
     }
     const top = n.y - g.block / 2;
-    out += `<text x="${n.x}" y="${top + 10}" text-anchor="middle" font-family="${CHART_FONT}" font-size="11" font-weight="bold" letter-spacing="1.4" fill="${SUB}">${esc(KINDS[n.kind].name.toUpperCase())}</text>`;
+    const nmLab = n.kind === "story" && String(n.name || "").trim() ? String(n.name).trim() : "";
+    const lab = nmLab ? ("STORY: " + nmLab.toUpperCase()).slice(0, 26) + (("STORY: " + nmLab).length > 26 ? "…" : "") : KINDS[n.kind].name.toUpperCase();
+    out += `<text x="${n.x}" y="${top + 10}" text-anchor="middle" font-family="${CHART_FONT}" font-size="11" font-weight="bold" letter-spacing="${nmLab ? 0.6 : 1.4}" fill="${SUB}">${esc(lab)}</text>`;
     if (n.text.trim()) {
       g.lines.forEach((l, i) => {
         out += `<text x="${n.x}" y="${top + 29 + i * 19}" text-anchor="middle" font-family="${CHART_FONT}" font-size="15" fill="${INK}">${esc(l)}</text>`;
@@ -576,10 +585,8 @@ function pyFor(n) {
   switch (n.kind) {
     case "start": return /thank|end|bye/i.test(t) ? `print("${t || "Thanks for Playing"}")` : `print("----------------------")\nprint("   ${t || "STORY TITLE"}")\nprint("----------------------")`;
     case "story": {
-      const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/);
-      const fn = m ? m[1] : sceneName(t);
-      const params = m ? m[2].trim() : "";
-      return `def ${fn}(${params}):\n    print("...")\n    print("...")\n\n# later, where this piece sits in the chart:\n${fn}(${params})`;
+      const f = storyFn(n);
+      return `def ${f.name}(${f.params}):\n    print("...")\n    print("...")\n\n# later, where this piece sits in the chart:\n${f.call}`;
     }
     case "pause": return `input("${pauseText(t).replace(/"/g, '\\"')}")\nos.system('clear')   # optional`;
     case "ask": { const v = state.edges.filter(e => e.from === n.id).map(e => node(e.to)).find(m => m && m.kind === "variable"); return `${v ? varName(v) : "choice"} = input("${t || "Your question?"} ")`; }
@@ -615,7 +622,11 @@ function renderDetail() {
     detail.innerHTML = `<h2>${esc(KINDS[n.kind].name)} piece</h2>
       <p class="note">${esc(KINDS[n.kind].help)}</p>
       <div class="kind-row"><label for="kindSel">Piece</label><select id="kindSel">${ORDER.map(k => `<option value="${k}"${k === n.kind ? " selected" : ""}>${KINDS[k].name}</option>`).join("")}</select></div>
-      <label class="field-label" for="pieceText">Text on the piece</label>
+      ${n.kind === "story" ? `<label class="field-label" for="pieceName">Scene name (becomes the function name)</label>
+      <input type="text" id="pieceName" list="stageList" style="width:100%" placeholder="Introduction, Rising action, Climax…" value="${esc(n.name || "")}">
+      <datalist id="stageList">${STAGES.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+      <p class="note" id="fnNote" style="margin:4px 0 10px">Function: <code>${esc(storyFn(n).call)}</code></p>` : ""}
+      <label class="field-label" for="pieceText">${n.kind === "story" ? "What happens (becomes print lines)" : "Text on the piece"}</label>
       <textarea id="pieceText" placeholder="${esc(placeholderFor(n.kind))}">${esc(n.text)}</textarea>
       <span class="field-label">In Python, roughly</span>
       <pre class="py" id="pyOut">${esc(pyFor(n))}</pre>
@@ -624,6 +635,12 @@ function renderDetail() {
     let pushed = false;
     ta.addEventListener("input", () => { if (!pushed) { pushUndo(); pushed = true; } n.text = ta.value; render(); document.getElementById("pyOut").textContent = pyFor(n); if (showFlags) { runCheck(false); render(); } autosave(); });
     ta.addEventListener("blur", () => { pushed = false; });
+    const nmIn = document.getElementById("pieceName");
+    if (nmIn) {
+      let pushedN = false;
+      nmIn.addEventListener("input", () => { if (!pushedN) { pushUndo(); pushedN = true; } n.name = nmIn.value; render(); document.getElementById("pyOut").textContent = pyFor(n); document.getElementById("fnNote").innerHTML = "Function: <code>" + esc(storyFn(n).call) + "</code>"; if (showFlags) { runCheck(false); render(); } autosave(); });
+      nmIn.addEventListener("blur", () => { pushedN = false; });
+    }
     document.getElementById("kindSel").addEventListener("change", ev => { pushUndo(); n.kind = ev.target.value; changed(); });
     document.getElementById("dupBtn").addEventListener("click", () => { pushUndo(); const c = { ...n, id: nextId("n"), x: n.x + 40, y: n.y + 40 }; state.nodes.push(c); sel = { type: "node", id: c.id }; changed(); });
     document.getElementById("delBtn2").addEventListener("click", deleteSel);
@@ -649,7 +666,7 @@ function renderDetail() {
   }
 }
 function placeholderFor(k) {
-  return { start: "Title screen  (or: Thanks for Playing)", story: "introduction()", pause: "Press Enter to continue", ask: "shoot or save?", variable: "choice", decision: "shoot or save?" }[k];
+  return { start: "Title screen  (or: Thanks for Playing)", story: "You arrive at Time Safari, Inc. The guide warns you: stay on the Path.", pause: "Press Enter to continue", ask: "shoot or save?", variable: "choice", decision: "shoot or save?" }[k];
 }
 
 /* ---------- Chart check ---------- */
@@ -696,6 +713,9 @@ function runCheck(announce = true) {
     const choosesPath = vars.some(v => state.edges.some(e => e.from === v.id && !e.loop && node(e.to) && node(e.to).kind === "decision"));
     if (choosesPath && !state.edges.some(e => e.loop && e.to === n.id)) reminders.push(`Ask “${(n.text.trim() || "(blank)").slice(0, 40)}” has no Loop back, so a typo won't be asked again. Mild and up need one for every choice.`);
   });
+  state.nodes.filter(n => n.kind === "story" && !String(n.name || "").trim() && n.text.trim() && !callParts(n.text) && !hasStageLabel(n.text)).forEach(n => {
+    reminders.push(`Story “${n.text.trim().slice(0, 40)}” has no Scene name, so the Code outline calls it ${storyFn(n).name}. Click it and fill in Scene name.`);
+  });
   flags = new Map();
   issues.forEach((iss, i) => iss.ids.forEach(id => { if (!flags.has(id)) flags.set(id, []); if (flags.get(id).length < 2) flags.get(id).push(i + 1); }));
   showFlags = true;
@@ -741,15 +761,29 @@ const GENERIC_TITLE = /^(title|title screen|start|start screen|)$/i;
 const GENERIC_END = /^(end|the end|end screen|finish|)$/i;
 function pauseText(t) { t = String(t).trim(); return GENERIC_PAUSE.test(t) || /\(\)$/.test(t) ? "Press Enter to continue" : t; }
 function pyStr(t) { return String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"'); }
+const STAGES = ["Introduction", "Rising action", "Climax", "Falling action", "Resolution", "Author's ending", "My ending"];
+function callParts(t) {
+  const m = String(t).trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/);
+  if (!m) return null;
+  const args = m[2].split(",").map(a => a.trim()).filter(Boolean);
+  const params = args.map((a, i) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(a) ? a : "value" + (args.length > 1 ? i + 1 : ""));
+  return { name: m[1], params: params.join(", "), call: `${m[1]}(${args.join(", ")})` };
+}
+// A Story piece's function name comes from its Scene name box. Older charts without one
+// fall back to a label before a colon ("Climax: the T-Rex") or a call typed as the text.
+function hasStageLabel(t) {
+  const head = String(t).split(/[:\u2013\u2014]| - /)[0];
+  return head.trim() !== String(t).trim() && head.trim().split(/\s+/).length <= 3;
+}
 function storyFn(n, idx) {
-  const t = n.text.trim();
-  const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/);
-  if (m) {
-    const args = m[2].split(",").map(a => a.trim()).filter(Boolean);
-    const params = args.map((a, i) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(a) ? a : "value" + (args.length > 1 ? i + 1 : ""));
-    return { name: m[1], params: params.join(", "), call: `${m[1]}(${args.join(", ")})` };
+  const nm = String(n.name || "").trim();
+  if (nm) {
+    const c = callParts(nm); if (c) return c;
+    const name = sceneName(nm, idx); return { name, params: "", call: name + "()" };
   }
-  const name = sceneName(t, idx);
+  const t = n.text.trim();
+  const c = callParts(t); if (c) return c;
+  const name = hasStageLabel(t) ? sceneName(t, idx) : "scene_" + (idx || state.nodes.filter(m => m.kind === "story").indexOf(n) + 1 || 1);
   return { name, params: "", call: name + "()" };
 }
 function buildOutline() {
@@ -765,8 +799,10 @@ function buildOutline() {
       f.name = f.name + "_" + k; f.call = f.name + "()";
     }
     fnOf.set(n.id, f);
-    if (!defs.has(f.name)) defs.set(f.name, { f, texts: [] });
-    defs.get(f.name).texts.push(n.text.trim());
+    if (!defs.has(f.name)) defs.set(f.name, { f, texts: [], named: false });
+    const dd = defs.get(f.name);
+    dd.texts.push(n.text.trim());
+    if (String(n.name || "").trim()) dd.named = true; else if (!callParts(n.text) && !hasStageLabel(n.text)) dd.unnamed = true;
   });
   const callRe = /^([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)$/;
   const helpers = new Map();
@@ -818,12 +854,20 @@ function buildOutline() {
   const L = [];
   L.push("import os", "");
   L.push("# CODE OUTLINE made from your flowchart" + (state.title.trim() ? ": " + state.title.trim() : ""));
-  L.push("# Replace each \"pass\" with print() lines that tell that part of YOUR story.");
+  L.push("# Each function prints the text from its Story piece. Add more print() lines,");
+  L.push("# or replace \"pass\", to tell that part of YOUR story.");
   L.push("# Run your program after every function you finish.", "");
-  defs.forEach(({ f, texts }) => {
+  defs.forEach(({ f, texts, named, unnamed }) => {
     L.push(`def ${f.name}(${f.params}):`);
-    [...new Set(texts)].forEach(t => L.push(`    # Story piece: ${t}`));
-    L.push("    pass", "");
+    if (unnamed) L.push("    # TODO: give this Story piece a Scene name in the builder, like Introduction or Climax.");
+    const body = [...new Set(texts)].filter(Boolean);
+    if ((named || unnamed) && body.length) {
+      body.forEach(t => t.split(/(?<=[.!?]["')\u201d]*)\s+(?=[A-Z"\u201c])/).map(x => x.trim()).filter(Boolean).forEach(x => L.push(`    print("${pyStr(x)}")`)));
+    } else {
+      body.forEach(t => L.push(`    # Story piece: ${t}`));
+      L.push("    pass");
+    }
+    L.push("");
   });
   helpers.forEach((kind, nm) => {
     if (kind === "pause") L.push(`def ${nm}():`, "    # Pause piece", '    input("Press Enter to continue")', "    os.system('clear')", "");
@@ -921,7 +965,7 @@ function validState(s) {
 function cleanState(s) {
   return {
     title: String(s.title || ""),
-    nodes: s.nodes.map(n => ({ id: n.id, kind: n.kind, text: String(n.text || ""), x: n.x, y: n.y })),
+    nodes: s.nodes.map(n => ({ id: n.id, kind: n.kind, text: String(n.text || ""), name: String(n.name || ""), x: n.x, y: n.y })),
     edges: s.edges.filter(e => e && s.nodes.some(n => n.id === e.from) && s.nodes.some(n => n.id === e.to)).map(e => ({ id: String(e.id), from: e.from, to: e.to, label: String(e.label || ""), loop: !!e.loop, bend: Number(e.bend) || 0 })),
   };
 }
@@ -980,15 +1024,15 @@ function openFile(file) {
 /* ---------- Examples (A Sound of Thunder) ---------- */
 function build(title, list, edges) {
   const C = 270, R = 132;
-  const nodes = list.map(([id, kind, text, c, r]) => ({ id, kind, text, x: Math.round(c * C), y: Math.round(r * R) }));
+  const nodes = list.map(([id, kind, text, c, r, name]) => ({ id, kind, text, name: name || "", x: Math.round(c * C), y: Math.round(r * R) }));
   return { title, nodes, edges: edges.map(([from, to, label, loop, bend], i) => ({ id: "e" + (i + 1), from, to, label: label || "", loop: !!loop, bend: bend || 0 })) };
 }
 const EXAMPLES = {
   mild: () => build("A Sound of Thunder (Mild)", [
-    ["S", "start", "Title screen", 0, 0], ["P0", "pause", "Press Enter to Start", 0, 1], ["I", "story", "introduction()", 0, 2],
-    ["P1", "pause", "Press Enter", 0, 3], ["R", "story", "rising_action()", 0, 4], ["P2", "pause", "Press Enter", 0, 5],
-    ["C", "story", "climax()", 0, 6], ["A", "ask", "shoot or save?", 0, 7], ["V", "variable", "choice", 0, 8],
-    ["D", "decision", "shoot or save?", 0, 9.15], ["E1", "story", "original_ending()", -0.62, 10.4], ["E2", "story", "alternate_ending()", 0.62, 10.4],
+    ["S", "start", "Title screen", 0, 0], ["P0", "pause", "Press Enter to Start", 0, 1], ["I", "story", "You pay $10,000 to Time Safari, Inc. to hunt a T-Rex. The guide warns you: stay on the Path.", 0, 2, "Introduction"],
+    ["P1", "pause", "Press Enter", 0, 3], ["R", "story", "The time machine lands 60 million years ago. A metal Path floats above the jungle.", 0, 4, "Rising action"], ["P2", "pause", "Press Enter", 0, 5],
+    ["C", "story", "The T-Rex steps out of the trees. Eckels panics and runs.", 0, 6, "Climax"], ["A", "ask", "shoot or save?", 0, 7], ["V", "variable", "choice", 0, 8],
+    ["D", "decision", "shoot or save?", 0, 9.15], ["E1", "story", "Eckels steps off the Path. Back home, the world has changed.", -0.62, 10.4, "Original ending"], ["E2", "story", "You pull Eckels back onto the Path. Back home, nothing has changed.", 0.62, 10.4, "Alternate ending"],
     ["P3", "pause", "Press Enter", 0, 11.4], ["X", "start", "Thanks for Playing", 0, 12.4],
   ], [
     ["S", "P0"], ["P0", "I"], ["I", "P1"], ["P1", "R"], ["R", "P2"], ["P2", "C"], ["C", "A"], ["A", "V"],
@@ -997,11 +1041,11 @@ const EXAMPLES = {
   ]),
   medium: () => build("A Sound of Thunder (Medium)", [
     ["S", "start", "title_screen()", 0, 0], ["AN", "ask", "What is your name?", 0, 1], ["VN", "variable", "name", 0, 2],
-    ["I", "story", "introduction()", 0, 3], ["P1", "pause", "next_scene()", 0, 4], ["R", "story", "rising_action()", 0, 5],
+    ["I", "story", "You pay $10,000 to Time Safari, Inc. to hunt a T-Rex. The guide warns you: stay on the Path.", 0, 3, "introduction()"], ["P1", "pause", "next_scene()", 0, 4], ["R", "story", "The time machine lands 60 million years ago. A metal Path floats above the jungle.", 0, 5, "rising_action()"],
     ["A1", "ask", "follow or stay? (path_decision)", 0, 6], ["V1", "variable", "choice", 0, 7], ["D1", "decision", "follow or stay?", 0, 8.15],
-    ["E1", "story", "ending_off_the_path()", -1.15, 9.4], ["P2", "pause", "next_scene()", 0, 9.4], ["C", "story", "climax()", 0, 10.4],
+    ["E1", "story", "You follow a butterfly off the Path. ENDING 1 of 3: Off the Path", -1.15, 9.4, "ending_off_the_path()"], ["P2", "pause", "next_scene()", 0, 9.4], ["C", "story", "The T-Rex steps out of the trees. Eckels panics and runs.", 0, 10.4, "climax()"],
     ["A2", "ask", "shoot or save? (climax_decision)", 0, 11.4], ["V2", "variable", "choice", 0, 12.4], ["D2", "decision", "shoot or save?", 0, 13.55],
-    ["E2", "story", "ending_original()", -0.62, 14.8], ["E3", "story", "ending_alternate()", 0.62, 14.8], ["X", "start", "Thanks for Playing", 0, 16],
+    ["E2", "story", "Back home, the world has changed. ENDING 2 of 3: The Original", -0.62, 14.8, "ending_original()"], ["E3", "story", "You save Eckels. ENDING 3 of 3: The Rescue", 0.62, 14.8, "ending_alternate()"], ["X", "start", "Thanks for Playing", 0, 16],
   ], [
     ["S", "AN"], ["AN", "VN"], ["VN", "I"], ["I", "P1"], ["P1", "R"], ["R", "A1"], ["A1", "V1"],
     ["V1", "A1", "choice is not follow or stay", true, -300], ["V1", "D1", "valid answer"], ["D1", "E1", "follow"], ["D1", "P2", "stay"],
@@ -1010,11 +1054,11 @@ const EXAMPLES = {
   ]),
   spicy: () => build("A Sound of Thunder (Spicy)", [
     ["S", "start", "title_screen()", 0, 0], ["AN", "ask", "What is your name?", 0, 1], ["VN", "variable", "name", 0, 2],
-    ["I", "story", "introduction(name, has_butterfly)", 0, 3], ["P1", "pause", "next_scene()", 0, 4], ["R", "story", "rising_action(name, has_butterfly)", 0, 5],
+    ["I", "story", "You pay $10,000 to Time Safari, Inc. to hunt a T-Rex. The guide warns you: stay on the Path.", 0, 3, "introduction(name, has_butterfly)"], ["P1", "pause", "next_scene()", 0, 4], ["R", "story", "The time machine lands 60 million years ago. A metal Path floats above the jungle.", 0, 5, "rising_action(name, has_butterfly)"],
     ["A1", "ask", "catch or leave? (butterfly_decision)", 0, 6], ["V1", "variable", "choice", 0, 7], ["D1", "decision", "catch or leave?", 0, 8.15],
     ["VB1", "variable", "has_butterfly = True", -0.62, 9.4], ["VB2", "variable", "has_butterfly = False", 0.62, 9.4], ["P2", "pause", "next_scene()", 0, 10.4],
-    ["C", "story", "climax(has_butterfly)", 0, 11.4], ["A2", "ask", "shoot or save? (climax_decision)", 0, 12.4], ["V2", "variable", "choice", 0, 13.4],
-    ["D2", "decision", "shoot or save?", 0, 14.55], ["EO", "story", "ending_original(has_butterfly)", -1.1, 15.8], ["ER", "story", "ending_rescue(name, has_butterfly)", 1.1, 15.8],
+    ["C", "story", "The T-Rex steps out of the trees. Eckels panics and runs.", 0, 11.4, "climax(has_butterfly)"], ["A2", "ask", "shoot or save? (climax_decision)", 0, 12.4], ["V2", "variable", "choice", 0, 13.4],
+    ["D2", "decision", "shoot or save?", 0, 14.55], ["EO", "story", "You shoot. Back home in 2055...", -1.1, 15.8, "ending_original(has_butterfly)"], ["ER", "story", "You save Eckels. Back home in 2055...", 1.1, 15.8, "ending_rescue(name, has_butterfly)"],
     ["D3", "decision", "has_butterfly?", -1.1, 17.05], ["D4", "decision", "has_butterfly?", 1.1, 17.05],
     ["N1", "story", "changed_world('worse'), then ENDING: Double Trouble", -1.65, 18.5], ["N2", "story", "changed_world('bad'), then ENDING: The Original", -0.55, 18.5],
     ["N3", "story", "changed_world('bad'), then ENDING: The Souvenir", 0.55, 18.5], ["N4", "story", "ENDING: The Rescue", 1.65, 18.5],
@@ -1104,4 +1148,5 @@ requestAnimationFrame(() => { fit(true); renderDetail(); });
 })();
 </script>
 
-</body></html>
+</body>
+</html>
